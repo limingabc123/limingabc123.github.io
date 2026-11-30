@@ -590,7 +590,7 @@
               try {
                 var errResp = JSON.parse(xhr.responseText);
                 if (errResp.error && errResp.error.message) {
-                  errMsg += ': ' + errResp.error.message;
+                  errMsg = (xhr.status === 503 || xhr.status === 429) ? errResp.error.message : errMsg + ': ' + errResp.error.message;
                 }
               } catch (e) {
                 /* ignore */
