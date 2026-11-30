@@ -247,7 +247,9 @@
   function bindEvents() {
     els.floatingBot.addEventListener('click', togglePanel);
     els.btnClosePanel.addEventListener('click', closePanel);
-    els.btnSettings.addEventListener('click', openSettings);
+    // Public widget: configuration controls are not exposed to visitors.
+    els.btnSettings.remove();
+    els.settings.remove();
     els.btnCloseSettings.addEventListener('click', closeSettings);
     els.btnSave.addEventListener('click', saveSettings);
     els.btnClear.addEventListener('click', clearChat);
