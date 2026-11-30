@@ -30,10 +30,21 @@ export async function getChatToken(endpoint) {
   }
   if (endpointUsed !== endpoint && widgetId !== undefined) { window.turnstile.remove(widgetId); widgetId = undefined; token = ''; }
   if (widgetId === undefined) {
-    const url = new URL('/chat-config', endpoint);
-    const response = await fetch(url, { signal: AbortSignal.timeout(10000), cache: 'no-store' });
-    if (!response.ok) throw new Error('聊天安全验证尚未就绪，请稍后重试。');
-    const config = await response.json();
+    const target = new URL(endpoint);
+    const productionProxy = target.origin === 'https://liming-chat-proxy.limingabc123.workers.dev';
+    if (productionProxy && window.location.hostname !== 'limingabc123.github.io') {
+      throw new Error('当前是本地或其他域名预览，生产聊天仅允许在 https://limingabc123.github.io/ 使用。');
+    }
+    // The sitekey is public; bootstrap on the site itself rather than depending on
+    // a cross-origin Worker fetch before even displaying the verification widget.
+    let config = { sitekey: '0x4AAAAAAGZJTS4BsVKcMeUH' };
+    if (!productionProxy) {
+      try {
+        const response = await fetch(new URL('/chat-config', endpoint), { signal: AbortSignal.timeout(10000), cache: 'no-store' });
+        if (!response.ok) throw new Error('unavailable');
+        config = await response.json();
+      } catch (_) { throw new Error('无法连接所配置代理的验证接口，请检查代理网址、网络和跨域设置。'); }
+    }
     if (!config.sitekey) throw new Error('缺少安全验证配置。');
     let container = document.getElementById('chat-turnstile');
     if (!container) { container = document.createElement('div'); container.id = 'chat-turnstile'; container.style.cssText = 'padding:8px 12px;background:#fff;flex-shrink:0;'; document.getElementById('chat-input-area').before(container); }
