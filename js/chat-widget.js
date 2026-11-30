@@ -524,6 +524,10 @@
         saveHistory();
         // Show error
         appendMessageUI('error', '⚠️ ' + err.message);
+        if (!els.input.value.trim()) {
+          els.input.value = text;
+          autoResizeInput();
+        }
         state.isLoading = false;
         els.floatingBot.dataset.mood = 'idle';
         els.send.disabled = false;
@@ -569,6 +573,8 @@
               errMsg = 'Request blocked (HTTP 0). ' +
                 'This is usually caused by a CORS issue or the Worker being unreachable. ' +
                 'Please check that the Cloudflare Worker is deployed and the DEEPSEEK_API_KEY is set.';
+            } else if (xhr.status === 402) {
+              errMsg = 'AI 服务暂时不可用：服务账户余额不足。请站点管理员为 API 密钥所属账户充值或更换可用密钥后重试。';
             } else {
               errMsg = 'API request failed (HTTP ' + xhr.status + ')';
               try {
