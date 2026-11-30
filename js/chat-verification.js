@@ -50,6 +50,8 @@ export async function getChatToken(endpoint) {
     if (!container) { container = document.createElement('div'); container.id = 'chat-turnstile'; container.style.cssText = 'padding:8px 12px;background:#fff;flex-shrink:0;'; document.getElementById('chat-input-area').before(container); }
     endpointUsed = endpoint;
     widgetId = window.turnstile.render(container, { sitekey: config.sitekey, action: 'chat', size: 'flexible',
+      execution: 'execute', appearance: 'interaction-only', retry: 'never',
+      'refresh-expired': 'manual', 'refresh-timeout': 'manual',
       callback(value) { token = value; if (pending) { pending.resolve(value); pending = undefined; } },
       'expired-callback'() { token = ''; failed = true; if (pending) { pending.reject(new Error('安全验证已过期，请重新发送。')); pending = undefined; } },
       'timeout-callback'() { token = ''; failed = true; if (pending) { pending.reject(verificationError('110620')); pending = undefined; } },
@@ -60,9 +62,15 @@ export async function getChatToken(endpoint) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => { pending = undefined; failed = true; reject(new Error('安全验证超时，请重新发送以重试。')); }, 120000);
     pending = { resolve(value) { clearTimeout(timer); resolve(value); }, reject(error) { clearTimeout(timer); reject(error); } };
+    try { window.turnstile.execute(widgetId); }
+    catch (_) { failed = true; pending.reject(new Error('安全验证启动失败，请重新发送。')); pending = undefined; }
   });
 }
 export function resetChatToken() {
   token = '';
   if (widgetId !== undefined && window.turnstile) window.turnstile.reset(widgetId);
+  if (widgetId !== undefined && window.turnstile) window.turnstile.remove(widgetId);
+  widgetId = undefined;
+  const container = document.getElementById('chat-turnstile');
+  if (container) container.remove();
 }
