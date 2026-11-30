@@ -475,7 +475,7 @@
     var historyMessages = state.messages.filter(function (m) {
       return m.role !== 'system';
     });
-    var recentHistory = historyMessages.slice(-20);
+    var recentHistory = historyMessages.slice(-8);
     recentHistory.forEach(function (m) {
       apiMessages.push({ role: m.role, content: m.content });
     });
@@ -536,6 +536,16 @@
 
   // ---- API Call (通过后端代理，API Key 在服务端) ----
   function callAPI(apiMessages) {
+    return import('/js/chat-verification.js?v=20261130').then(function (verification) {
+      return verification.getChatToken(state.config.endpoint || CONFIG.defaultEndpoint).then(function (token) {
+        return callVerifiedAPI(apiMessages, token).then(function (result) {
+          verification.resetChatToken(); return result;
+        }, function (error) { verification.resetChatToken(); throw error; });
+      });
+    });
+  }
+
+  function callVerifiedAPI(apiMessages, token) {
     return new Promise(function (resolve, reject) {
       var endpoint = state.config.endpoint || CONFIG.defaultEndpoint;
       var model = state.config.model || CONFIG.defaultModel;
@@ -605,8 +615,9 @@
         model: model,
         messages: apiMessages,
         temperature: 0.7,
-        max_tokens: 4096,
+        max_tokens: 600,
         stream: false,
+        'cf-turnstile-response': token,
       });
 
       xhr.send(body);
