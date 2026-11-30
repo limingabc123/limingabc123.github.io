@@ -536,7 +536,7 @@
 
   // ---- API Call (通过后端代理，API Key 在服务端) ----
   function callAPI(apiMessages) {
-    return import('/js/chat-verification.js?v=20261130').then(function (verification) {
+    return import('/js/chat-verification.js?v=20261130retry1').then(function (verification) {
       return verification.getChatToken(state.config.endpoint || CONFIG.defaultEndpoint).then(function (token) {
         return callVerifiedAPI(apiMessages, token).then(function (result) {
           verification.resetChatToken(); return result;
