@@ -76,6 +76,15 @@
         if (state.config.apiKey) {
           delete state.config.apiKey;
         }
+        // Production must not reuse a localhost proxy saved during development.
+        if (window.location.hostname === 'limingabc123.github.io' && state.config.endpoint) {
+          try {
+            var storedHost = new URL(state.config.endpoint).hostname;
+            if (storedHost === 'localhost' || storedHost === '127.0.0.1' || storedHost === '[::1]') {
+              state.config.endpoint = CONFIG.defaultEndpoint;
+            }
+          } catch (_) { state.config.endpoint = CONFIG.defaultEndpoint; }
+        }
         // 迁移：旧版 endpoint 指向了 DeepSeek 直连，改成默认占位
         if (
           state.config.endpoint &&
@@ -445,6 +454,10 @@
     var text = els.input.value.trim();
     if (!text) return;
     if (state.isLoading) return;
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      appendMessageUI('error', '本地预览只展示页面，不能调用生产聊天。请打开 https://limingabc123.github.io/ 后再发送；输入内容已保留。');
+      return;
+    }
 
     // Remove welcome message if it exists
     var welcome = els.messages.querySelector('.welcome-msg');
