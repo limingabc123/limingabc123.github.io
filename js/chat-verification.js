@@ -4,6 +4,7 @@ let token = '';
 let pending;
 let endpointUsed;
 let failed = false;
+let proofModule;
 function verificationError(code) {
   const safeCode = String(code || 'unknown').replace(/[^0-9a-z_-]/gi, '').slice(0, 24);
   let hint = '请重新发送以重新验证；若仍失败，请尝试关闭代理或浏览器拦截扩展后刷新。';
@@ -24,6 +25,17 @@ function loadScript() {
   return scriptReady;
 }
 export async function getChatToken(endpoint) {
+  const requested = new URL(endpoint);
+  if (requested.origin === 'https://chat.mingli.site') {
+    if (window.location.hostname !== 'limingabc123.github.io') {
+      throw new Error('请从 https://limingabc123.github.io/ 打开个人主页后再发送。');
+    }
+    // Choose the provider before loading any script, so the new backend never
+    // depends on a request to challenges.cloudflare.com.
+    resetChatToken();
+    proofModule = await import('./chat-proof.js?v=20261201altcha1');
+    return proofModule.getChatProof(endpoint);
+  }
   await loadScript();
   if (failed && widgetId !== undefined) {
     window.turnstile.remove(widgetId); widgetId = undefined; token = ''; failed = false;
@@ -67,6 +79,7 @@ export async function getChatToken(endpoint) {
   });
 }
 export function resetChatToken() {
+  proofModule?.resetChatProof();
   token = '';
   if (widgetId !== undefined && window.turnstile) window.turnstile.reset(widgetId);
   if (widgetId !== undefined && window.turnstile) window.turnstile.remove(widgetId);

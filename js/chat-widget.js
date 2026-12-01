@@ -1,15 +1,15 @@
 /* ============================================
    Ming's Chat Widget - AI Assistant
-   Architecture: Browser → Cloudflare Worker → DeepSeek API
-   API Key stored in Worker env vars, never exposed to frontend
+   Architecture: Browser → protected backend → DeepSeek API
+   API Key stored on the backend, never exposed to frontend
    ============================================ */
 (function () {
   'use strict';
 
   // ---- Configuration ----
   var CONFIG = {
-    // Cloudflare Worker 代理地址（API Key 在服务端，前端不可见）
-    defaultEndpoint: 'https://liming-chat-proxy.limingabc123.workers.dev',
+    // 代理地址（API Key 保留在腾讯云服务端，前端不可见）
+    defaultEndpoint: 'https://chat.mingli.site',
     defaultModel: 'deepseek-v4-pro',
     defaultSystemPrompt:
       'You are the personal AI assistant of Ming Li (李茗). Your role is to help visitors of Ming Li\'s personal homepage learn about her background, research interests, and achievements. Please reply in the same language as the user with a friendly, professional, and enthusiastic tone. Here is what you know about Ming Li:\n' +
@@ -76,14 +76,10 @@
         if (state.config.apiKey) {
           delete state.config.apiKey;
         }
-        // Production must not reuse a localhost proxy saved during development.
-        if (window.location.hostname === 'limingabc123.github.io' && state.config.endpoint) {
-          try {
-            var storedHost = new URL(state.config.endpoint).hostname;
-            if (storedHost === 'localhost' || storedHost === '127.0.0.1' || storedHost === '[::1]') {
-              state.config.endpoint = CONFIG.defaultEndpoint;
-            }
-          } catch (_) { state.config.endpoint = CONFIG.defaultEndpoint; }
+        // Public visitors follow the deployed backend, including existing localStorage.
+        // A later defaultEndpoint switch must not strand returning visitors on the old Worker.
+        if (window.location.hostname === 'limingabc123.github.io') {
+          state.config.endpoint = CONFIG.defaultEndpoint;
         }
         // 迁移：旧版 endpoint 指向了 DeepSeek 直连，改成默认占位
         if (
@@ -467,7 +463,7 @@
 
     // Check if endpoint is configured
     if (!state.config.endpoint || state.config.endpoint.indexOf('YOUR-WORKER') !== -1) {
-      appendMessageUI('error', '⚠️ Please configure the backend proxy (Cloudflare Worker URL) in Settings first.');
+      appendMessageUI('error', '⚠️ 小机器人正在准备中，请稍后再来。');
       return;
     }
 
@@ -551,7 +547,7 @@
 
   // ---- API Call (通过后端代理，API Key 在服务端) ----
   function callAPI(apiMessages) {
-    return import('/js/chat-verification.js?v=20261130ondemand3').then(function (verification) {
+    return import('/js/chat-verification.js?v=20261201altcha1').then(function (verification) {
       return verification.getChatToken(state.config.endpoint || CONFIG.defaultEndpoint).then(function (token) {
         return callVerifiedAPI(apiMessages, token).then(function (result) {
           verification.resetChatToken(); return result;
@@ -566,7 +562,7 @@
       var model = state.config.model || CONFIG.defaultModel;
 
       if (!endpoint) {
-        reject(new Error('Please configure the backend proxy in Settings first'));
+        reject(new Error('小机器人正在准备中，请稍后再来。'));
         return;
       }
 
@@ -587,25 +583,23 @@
               if (text) {
                 resolve(text);
               } else {
-                reject(new Error('Unexpected API response format'));
+                reject(new Error('回复没有完整送达，请稍后再试。'));
               }
             } catch (e) {
-              reject(new Error('Failed to parse response: ' + e.message));
+              reject(new Error('回复没有完整送达，请稍后再试。'));
             }
           } else {
             var errMsg;
             if (xhr.status === 0) {
-              errMsg = 'Request blocked (HTTP 0). ' +
-                'This is usually caused by a CORS issue or the Worker being unreachable. ' +
-                'Please check that the Cloudflare Worker is deployed and the DEEPSEEK_API_KEY is set.';
+              errMsg = '暂时联系不上小机器人，请检查网络后再试。';
             } else if (xhr.status === 402) {
-              errMsg = 'AI 服务暂时不可用：服务账户余额不足。请站点管理员为 API 密钥所属账户充值或更换可用密钥后重试。';
+              errMsg = '小机器人暂时需要补充电力，请稍后再来 ⚡';
             } else {
-              errMsg = 'API request failed (HTTP ' + xhr.status + ')';
+              errMsg = '小机器人暂时没能回复，请稍后再试。';
               try {
                 var errResp = JSON.parse(xhr.responseText);
                 if (errResp.error && errResp.error.message) {
-                  errMsg = (xhr.status === 503 || xhr.status === 429) ? errResp.error.message : errMsg + ': ' + errResp.error.message;
+                  errMsg = errResp.error.message;
                 }
               } catch (e) {
                 /* ignore */
@@ -617,23 +611,31 @@
       };
 
       xhr.onerror = function () {
-        reject(new Error('Network error. Please check your proxy URL.'));
+        reject(new Error('暂时联系不上小机器人，请检查网络后再试。'));
       };
 
       xhr.ontimeout = function () {
-        reject(new Error('Request timed out. Please try again.'));
+        reject(new Error('小机器人回复得有点慢，请稍后再试。'));
       };
 
       xhr.timeout = 60000;
 
-      var body = JSON.stringify({
+      var payload = {
         model: model,
         messages: apiMessages,
         temperature: 0.7,
         max_tokens: 600,
         stream: false,
-        'cf-turnstile-response': token,
-      });
+      };
+      if (token && typeof token === 'object' && typeof token.altcha === 'string') {
+        payload.altcha = token.altcha;
+      } else if (typeof token === 'string' && token) {
+        payload['cf-turnstile-response'] = token;
+      } else {
+        reject(new Error('验证未完成，请重新发送。'));
+        return;
+      }
+      var body = JSON.stringify(payload);
 
       xhr.send(body);
     });
