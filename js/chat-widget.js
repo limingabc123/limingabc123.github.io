@@ -600,6 +600,9 @@
                 var errResp = JSON.parse(xhr.responseText);
                 if (errResp.error && errResp.error.message) {
                   errMsg = errResp.error.message;
+                  if (xhr.status === 429 && errMsg === '发送太快，请一分钟后重试。') {
+                    errMsg = '皮卡皮卡～小爪子快忙不过来啦 ⚡ 等我缓一分钟，再继续聊小主人的故事！';
+                  }
                 }
               } catch (e) {
                 /* ignore */
